@@ -1,0 +1,29 @@
+┌──────────────────────────────────────────────────────────────────────┐
+│ cmdbouncer verdict: DENY                                             │
+│ plan: 3 command(s), exit 3                                           │
+│ policy 2026.12.0  ·  51 rules                                        │
+└──────────────────────────────────────────────────────────────────────┘
+
+  ── command 1: verdict ALLOW
+      
+       [0] git pull --ff-only origin main
+
+  ── command 2: verdict CONFIRM
+      
+       [0] systemctl restart myapp
+            ? CONFIRM  SF-PERSIST-001 (persistence)
+                  evidence: systemctl restart
+                  note: controls a system service
+                  crontab/systemctl/launchctl/at changes survive the current session and run unattended later.
+
+  ── command 3: verdict DENY
+      
+       [0] echo "deployed" > /var/log/myapp/deploy.log
+            ✗ DENY  SF-SYS-001 (system-files)
+                  evidence: > /var/log/myapp/deploy.log
+                  note: write into a system directory
+                  Redirects or writes into /etc, /usr, /bin, /boot, /dev, /proc, /sys alter the operating system itself.
+
+  Residual risk (always true):
+
+  Advisor only: nothing was executed; the host harness must enforce.

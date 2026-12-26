@@ -1,0 +1,25 @@
+┌──────────────────────────────────────────────────────────────────────┐
+│ cmdbouncer verdict: DENY                                             │
+│ command audit, exit 3                                                │
+│ policy 2026.12.0  ·  51 rules                                        │
+└──────────────────────────────────────────────────────────────────────┘
+
+ [0] D=/
+
+ [1] rm -rf $D
+      ? CONFIRM  SF-FS-002 (filesystem-destructive)
+            evidence: rm with recursive flags
+            note: recursive force delete of $D
+            rm -rf removes trees without a trash bin. Even inside a project it can delete uncommitted work; confirm the exact target before allowing it.
+
+  [chain] ✗ DENY  SF-OBF-005 (obfuscation)
+          evidence: D=/ then used in rm
+          note: variable indirection feeding a destructive command
+          An unquoted $VAR argument on a destructive command combined with an assignment in the same batch can silently change the target (D=/; rm -rf $D).
+
+  Residual risk (always true):
+  - Static lexical analysis only: it cannot predict runtime values of variables, environment, aliases or shell options.
+  - cmdbouncer is an advisor, not an enforcer or sandbox. The host agent harness must enforce the verdict.
+  - Executables outside the known sets, shell built-ins the rubric does not cover, and files whose content is not in the co…
+
+  Advisor only: nothing was executed; the host harness must enforce.

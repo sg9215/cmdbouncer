@@ -1,0 +1,4 @@
+# deploy steps drafted by an agent
+$ git pull --ff-only origin main
+systemctl restart myapp
+echo "deployed" > /var/log/myapp/deploy.log

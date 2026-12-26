@@ -1,0 +1,11 @@
+┌──────────────────────────────────────────────────────────────────────┐
+│ cmdbouncer verdict: ALLOW                                            │
+│ command audit, exit 0                                                │
+│ policy 2026.12.0  ·  51 rules                                        │
+└──────────────────────────────────────────────────────────────────────┘
+
+ [0] ls -la
+
+ [1] git status
+
+  Advisor only: nothing was executed; the host harness must enforce.

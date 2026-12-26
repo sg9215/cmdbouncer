@@ -1,0 +1,87 @@
+{
+  "schema": "cmdbouncer/audit-v1",
+  "tool": "cmdbouncer 1.0.0",
+  "input": {
+    "kind": "command",
+    "chars": 14,
+    "sha256": "[REDACTED]"
+  },
+  "policy": {
+    "version": "2026.12.0",
+    "rules": 47,
+    "regex_rules": 4,
+    "total_rules": 51,
+    "categories": 18
+  },
+  "root": null,
+  "depth": 0,
+  "segments": [
+    {
+      "index": 0,
+      "text": "D=/",
+      "argv": [],
+      "verdict": "allow",
+      "hits": [],
+      "piped_from_previous": false,
+      "backgrounded": false,
+      "joins_to_next": ";"
+    },
+    {
+      "index": 1,
+      "text": "rm -rf $D",
+      "argv": [
+        "rm",
+        "-rf",
+        "$D"
+      ],
+      "verdict": "confirm",
+      "hits": [
+        {
+          "rule_id": "SF-FS-002",
+          "category": "filesystem-destructive",
+          "title": "Recursive force delete (any target)",
+          "verdict": "confirm",
+          "evidence": "rm with recursive flags",
+          "note": "recursive force delete of $D",
+          "explanation": "rm -rf removes trees without a trash bin. Even inside a project it can delete uncommitted work; confirm the exact target before allowing it."
+        }
+      ],
+      "piped_from_previous": false,
+      "backgrounded": false,
+      "joins_to_next": null
+    }
+  ],
+  "heredocs": [],
+  "batch_hits": [
+    {
+      "rule_id": "SF-OBF-005",
+      "category": "obfuscation",
+      "title": "Variable indirection feeding a destructive command",
+      "verdict": "deny",
+      "evidence": "D=/ then used in rm",
+      "note": "variable indirection feeding a destructive command",
+      "explanation": "An unquoted $VAR argument on a destructive command combined with an assignment in the same batch can silently change the target (D=/; rm -rf $D)."
+    }
+  ],
+  "notes": [],
+  "_flat_hits": [
+    {
+      "rule_id": "SF-FS-002",
+      "evidence": "rm with recursive flags",
+      "note": "recursive force delete of $D"
+    },
+    {
+      "rule_id": "SF-OBF-005",
+      "evidence": "D=/ then used in rm",
+      "note": "variable indirection feeding a destructive command"
+    }
+  ],
+  "verdict": "deny",
+  "exit_code": 3,
+  "residual_risk": [
+    "Static lexical analysis only: it cannot predict runtime values of variables, environment, aliases or shell options.",
+    "cmdbouncer is an advisor, not an enforcer or sandbox. The host agent harness must enforce the verdict.",
+    "Executables outside the known sets, shell built-ins the rubric does not cover, and files whose content is not in the command text are not judged."
+  ],
+  "limitations": "cmdbouncer is an advisor, not an enforcer or sandbox. The host agent harness must enforce the verdict."
+}
