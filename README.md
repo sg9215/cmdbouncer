@@ -222,8 +222,13 @@ Design details and threat model: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Testing
 
+The runtime has zero third-party dependencies; running the test suite
+additionally needs `pytest` (`pip install pytest`), which is a test-only
+dependency and never imported by the package itself.
+
 ```bash
-python3 -m pytest tests/ -q          # 111 tests: units + adversarial matrix
+pip install pytest                    # test-only
+python3 -m pytest tests/ -q          # 120 tests: units + adversarial matrix
 python3 scripts/dev_matrix.py        # 28-case verdict matrix
 python3 scripts/selfcheck.py         # integrity gates (AST audit, schema, demo)
 ```
