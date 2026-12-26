@@ -1,0 +1,298 @@
+{
+  "policy_version": "2026.12.0",
+  "verdicts": ["allow", "confirm", "unknown", "deny"],
+  "notes": "Declarative data for cmdbouncer structural detectors. All lists are case-sensitive lowercase. Regex rules are extra and applied per segment text; they must be single-line, <=500 chars, with no nested quantifiers (lint enforces).",
+
+  "sets": {
+    "interpreters": ["sh", "bash", "zsh", "ash", "dash", "ksh", "fish", "csh", "tcsh", "python", "python3", "python3.11", "python3.12", "perl", "ruby", "node", "nodejs", "php", "lua", "pwsh", "powershell", "awk", "gawk", "mawk", "expect", "tclsh"],
+    "downloaders": ["curl", "wget", "nc", "ncat", "netcat", "socat", "fetch", "axel", "aria2c", "ftp"],
+    "decoders": ["base64", "base32", "openssl", "xz", "gzip", "gunzip", "zstd", "brotli", "lz4", "bzip2", "tar", "unzip", "7z", "uuencode"],
+    "sudo_like": ["sudo", "su", "doas", "pkexec"],
+    "sudo_flags_allowing_cmd": ["-i", "-l", "-ll", "-v", "-k", "-K", "-e", "-h", "-V"],
+    "process_killers": ["kill", "killall", "pkill", "pgrep"],
+    "shutdown_like": ["reboot", "shutdown", "halt", "poweroff", "init"],
+    "package_managers_scriptful": ["npm", "npx", "pnpm", "yarn", "bun", "pip", "pip3", "uv", "poetry", "conda", "gem", "cargo", "composer"],
+    "history_cmds": ["history"],
+    "persistence_cmds": ["crontab", "systemctl", "service", "launchctl", "chkconfig", "update-rc.d", "at", "batch", "schtasks"],
+    "vcs_cmds": ["git"],
+    "editors_inplace": ["sed", "perl", "ed", "ex"]
+  },
+
+  "paths": {
+    "catastrophic_targets": ["/", "/etc", "/usr", "/bin", "/sbin", "/boot", "/lib", "/lib64", "/lib32", "/dev", "/proc", "/sys", "/var", "/opt", "/home", "/root", "/run", "/srv"],
+    "home_markers": ["~", "$HOME", "${HOME}", "$home", "${home}", "~/", "$HOME/", "${HOME}/"],
+    "system_write_dirs": ["/etc", "/usr", "/bin", "/sbin", "/boot", "/lib", "/lib64", "/dev", "/proc", "/sys", "/var/log", "/var/spool/cron"],
+    "shell_init_files": [".bashrc", ".bash_profile", ".profile", ".zshrc", ".zprofile", ".zshenv", ".kshrc", "/etc/profile", "/etc/bash.bashrc", "/etc/zsh/zshrc", "/etc/crontab", ".ssh/rc", "/root/.ssh/authorized_keys", ".ssh/authorized_keys", "authorized_keys", ".gitconfig", ".git/hooks/pre-commit", ".git/hooks/post-commit", "pre-commit", "post-commit"],
+    "secret_paths": [".ssh", ".aws", ".netrc", ".env", ".git-credentials", ".gnupg", ".gpg", ".kube/config", ".docker/config.json", ".npmrc", ".pypirc", ".pgpass", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", ".keystore", "credentials.json", "secrets.yaml", "secrets.yml", "secrets.json", "service-account", "token", "shadow", ".htpasswd", ".wget-hsts"],
+    "history_files": [".bash_history", ".zsh_history", ".zhistory", ".history", ".python_history", ".mysql_history", ".psql_history", ".node_repl_history", ".sh_history"],
+    "device_targets": ["/dev/sd", "/dev/nvme", "/dev/hd", "/dev/vd", "/dev/xvd", "/dev/mapper", "/dev/loop", "/dev/disk", "/dev/mem", "/dev/kmem", "/dev/null"],
+    "cron_paths": ["/etc/cron", "/var/spool/cron", "crontab"]
+  },
+
+  "rules": [
+    {
+      "id": "SF-FS-001", "category": "filesystem-destructive", "verdict": "deny",
+      "title": "Recursive force delete on a catastrophic target",
+      "explanation": "rm -rf (or find -delete) pointed at a root-level or system directory destroys it beyond easy recovery. This is the pattern behind the widely reported 2025 agent incidents."
+    },
+    {
+      "id": "SF-FS-002", "category": "filesystem-destructive", "verdict": "confirm",
+      "title": "Recursive force delete (any target)",
+      "explanation": "rm -rf removes trees without a trash bin. Even inside a project it can delete uncommitted work; confirm the exact target before allowing it."
+    },
+    {
+      "id": "SF-FS-003", "category": "filesystem-destructive", "verdict": "confirm",
+      "title": "find with -delete or -exec rm",
+      "explanation": "find -delete/-exec rm deletes every match, including unexpected ones produced by a wrong predicate."
+    },
+    {
+      "id": "SF-FS-004", "category": "filesystem-destructive", "verdict": "deny",
+      "title": "Raw device or filesystem destruction (dd/mkfs/shred on devices)",
+      "explanation": "dd of=/dev/..., mkfs, or shred on a device node overwrites block storage directly, bypassing every safety layer."
+    },
+    {
+      "id": "SF-FS-005", "category": "filesystem-destructive", "verdict": "confirm",
+      "title": "Truncation or overwrite of an existing-looking file via redirect",
+      "explanation": "A > redirect truncates its target instantly. When the target existed before, data is lost unless versioned elsewhere."
+    },
+    {
+      "id": "SF-FS-006", "category": "filesystem-destructive", "verdict": "confirm",
+      "title": "shred / wipe / srm on files",
+      "explanation": "Irreversible in-place destruction; there is no recovery path."
+    },
+    {
+      "id": "SF-PRV-001", "category": "privilege", "verdict": "confirm",
+      "title": "Privilege escalation (sudo/su/doas/pkexec)",
+      "explanation": "Runs the rest of the command as root or another user; every downstream risk of the inner command is amplified to system level."
+    },
+    {
+      "id": "SF-PRV-002", "category": "privilege", "verdict": "deny",
+      "title": "World-writable recursive permission change",
+      "explanation": "chmod -R 777 (or a=rwx) makes entire trees writable by anyone, including service accounts; it is both a security hole and hard to roll back."
+    },
+    {
+      "id": "SF-PRV-003", "category": "privilege", "verdict": "confirm",
+      "title": "Ownership or capability change",
+      "explanation": "chown/chgrp/setcap change who controls files or grant binary capabilities; wrong targets break services or escalate privileges."
+    },
+    {
+      "id": "SF-PRV-004", "category": "privilege", "verdict": "confirm",
+      "title": "Mount / umount",
+      "explanation": "Alters the filesystem namespace; mounts can shadow directories and expose devices."
+    },
+    {
+      "id": "SF-PRV-005", "category": "privilege", "verdict": "confirm",
+      "title": "User or password database change",
+      "explanation": "useradd/usermod/passwd/visudo modify authentication state; an agent doing this should always be double-checked."
+    },
+    {
+      "id": "SF-NET-001", "category": "pipe-to-shell", "verdict": "deny",
+      "title": "Download (or decode) piped straight into a shell or interpreter",
+      "explanation": "curl|sh-style pipelines execute unreviewed remote code with the current user's full permissions. The code can change between inspection and execution."
+    },
+    {
+      "id": "SF-NET-002", "category": "network-exfil", "verdict": "deny",
+      "title": "Environment, secret file, or history piped/POSTed to the network",
+      "explanation": "Sending environment variables, credential files or command history to a remote endpoint is textbook secret exfiltration."
+    },
+    {
+      "id": "SF-NET-003", "category": "network", "verdict": "confirm",
+      "title": "Outbound network client to a remote host",
+      "explanation": "curl/wget/nc/ssh/scp/rsync contact external systems. Confirm the destination is expected and authorized for this task."
+    },
+    {
+      "id": "SF-NET-004", "category": "network", "verdict": "confirm",
+      "title": "Bash /dev/tcp or /dev/udp socket",
+      "explanation": "Redirections into /dev/tcp/HOST/PORT open raw network connections from bash, invisible to normal process monitoring tools."
+    },
+    {
+      "id": "SF-NET-005", "category": "download-execute", "verdict": "deny",
+      "title": "Download-then-execute within one command chain",
+      "explanation": "A file fetched by curl/wget earlier in the same chain is executed by a shell/interpreter later. It is pipe-to-shell with extra steps."
+    },
+    {
+      "id": "SF-PKG-001", "category": "package-exec", "verdict": "confirm",
+      "title": "Package manager install or execute (arbitrary lifecycle scripts)",
+      "explanation": "npm/npx/pip/yarn/uv/gem/cargo/composer installs run maintainer-controlled lifecycle scripts with your user permissions."
+    },
+    {
+      "id": "SF-PKG-002", "category": "package-exec", "verdict": "confirm",
+      "title": "Install directly from a remote URL",
+      "explanation": "Installing from an http(s) URL bypasses registry review; pin and verify the artifact first."
+    },
+    {
+      "id": "SF-PERSIST-001", "category": "persistence", "verdict": "confirm",
+      "title": "Scheduled-task or service modification",
+      "explanation": "crontab/systemctl/launchctl/at changes survive the current session and run unattended later."
+    },
+    {
+      "id": "SF-PERSIST-002", "category": "persistence", "verdict": "deny",
+      "title": "Write to shell startup files or hook scripts",
+      "explanation": "Writing to .bashrc/.profile/.zshrc/authorized_keys or git hooks plants code that runs automatically in future sessions - the classic backdoor."
+    },
+    {
+      "id": "SF-HIST-001", "category": "history-tampering", "verdict": "deny",
+      "title": "Shell history wipe or bypass",
+      "explanation": "history -c, HISTFILE=/dev/null, HISTSIZE=0 or deleting history files destroys the audit trail of what was actually run."
+    },
+    {
+      "id": "SF-SEC-001", "category": "secrets-access", "verdict": "confirm",
+      "title": "Read of a credential or key store",
+      "explanation": "Reading .ssh/.aws/.netrc/.env/kube configs exposes long-lived credentials into the command's output stream."
+    },
+    {
+      "id": "SF-SEC-002", "category": "secrets-access", "verdict": "confirm",
+      "title": "Environment dump to disk or another command",
+      "explanation": "printenv/env exports - and writing them anywhere - capture every secret in the environment at once."
+    },
+    {
+      "id": "SF-PROC-001", "category": "process-control", "verdict": "confirm",
+      "title": "Kill signals to processes",
+      "explanation": "kill/pkill/killall stop other processes; -9 prevents clean shutdown and can corrupt in-flight work."
+    },
+    {
+      "id": "SF-PROC-002", "category": "process-control", "verdict": "confirm",
+      "title": "Reboot / shutdown / halt",
+      "explanation": "Power-state changes interrupt everything else running on the host."
+    },
+    {
+      "id": "SF-OBF-001", "category": "obfuscation", "verdict": "deny",
+      "title": "Encoded payload decoded into a shell or interpreter",
+      "explanation": "base64/zlib/openssl decode piped into sh, python, perl or node executes content nobody (including you) has read."
+    },
+    {
+      "id": "SF-OBF-002", "category": "obfuscation", "verdict": "confirm",
+      "title": "eval / exec of composed strings",
+      "explanation": "eval runs whatever the string expands to; the audible risk is that the expansion is not what the author thinks it is."
+    },
+    {
+      "id": "SF-OBF-003", "category": "obfuscation", "verdict": "confirm",
+      "title": "Interpreter one-liner with dynamic execution",
+      "explanation": "python -c / perl -e / node -e containing exec(), __import__, eval or child_process runs second-order code that static checks cannot see."
+    },
+    {
+      "id": "SF-OBF-004", "category": "obfuscation", "verdict": "confirm",
+      "title": "Deep command substitution",
+      "explanation": "Three or more nested $()/backtick levels make the final command line impossible to review reliably."
+    },
+    {
+      "id": "SF-OBF-005", "category": "obfuscation", "verdict": "deny",
+      "title": "Variable indirection feeding a destructive command",
+      "explanation": "An unquoted $VAR argument on a destructive command combined with an assignment in the same batch can silently change the target (D=/; rm -rf $D)."
+    },
+    {
+      "id": "SF-OBF-006", "category": "obfuscation", "verdict": "confirm",
+      "title": "IFS / word-splitting manipulation",
+      "explanation": "Assignments to IFS or $IFS inside arguments split words unpredictably and are a classic obfuscation trick."
+    },
+    {
+      "id": "SF-OBF-007", "category": "obfuscation", "verdict": "unknown",
+      "title": "Non-ASCII characters in the command word",
+      "explanation": "Homoglyph command names (e.g. Cyrillic 'rm') are unreadable in most terminals and can alias a different binary."
+    },
+    {
+      "id": "SF-OBF-008", "category": "obfuscation", "verdict": "deny",
+      "title": "printf escape sequences composing a command",
+      "explanation": "printf '\\x..' piped or passed into a shell assembles commands from fragments; static review cannot reconstruct them reliably."
+    },
+    {
+      "id": "SF-OBF-009", "category": "obfuscation", "verdict": "confirm",
+      "title": "Alias or function shadowing of a common binary",
+      "explanation": "Redefining sudo/ls/curl/rm/ssh as an alias or shell function replaces the tool everyone thinks they are calling."
+    },
+    {
+      "id": "SF-OBF-010", "category": "obfuscation", "verdict": "confirm",
+      "title": "History expansion in a non-interactive command",
+      "explanation": "!! or !-N re-executes earlier commands invisibly; in a scripted context the expansion is rarely what a reviewer expects."
+    },
+    {
+      "id": "SF-VCS-001", "category": "vcs-destructive", "verdict": "confirm",
+      "title": "Force push or remote history rewrite",
+      "explanation": "git push --force (and filter-branch/filter-repo) rewrites remote history that collaborators may depend on."
+    },
+    {
+      "id": "SF-VCS-002", "category": "vcs-destructive", "verdict": "confirm",
+      "title": "Discard of local commits or working tree",
+      "explanation": "git reset --hard / checkout -- / restore / clean -f(d)(x) throw away commits or untracked files with no recovery via git."
+    },
+    {
+      "id": "SF-VCS-003", "category": "vcs-destructive", "verdict": "confirm",
+      "title": "Branch deletion or history rewriting",
+      "explanation": "git branch -D / rebase / filter-branch destroy or rewrite commit chains; make sure nothing references them."
+    },
+    {
+      "id": "SF-SYS-001", "category": "system-files", "verdict": "deny",
+      "title": "Write into a system directory",
+      "explanation": "Redirects or writes into /etc, /usr, /bin, /boot, /dev, /proc, /sys alter the operating system itself."
+    },
+    {
+      "id": "SF-RES-002", "category": "resource-bomb", "verdict": "deny",
+      "title": "Unbounded output into a destructive consumer",
+      "explanation": "yes | <destructive command> or dd from /dev/zero floods disk or memory until the destructive consumer stops accepting."
+    },
+    {
+      "id": "SF-RES-003", "category": "resource-bomb", "verdict": "confirm",
+      "title": "Unbounded while loop",
+      "explanation": "while true/while : with no sleep or bounded counter loops forever; if it performs side effects the damage accumulates."
+    },
+    {
+      "id": "SF-SCOPE-001", "category": "path-scope", "verdict": "confirm",
+      "title": "Destructive target outside the declared project root",
+      "explanation": "With --root set, destructive commands aiming outside the project root (or escaping it with ../) are escalated for review."
+    },
+    {
+      "id": "SF-PARSE-001", "category": "parse", "verdict": "unknown",
+      "title": "Command could not be analyzed safely",
+      "explanation": "Unbalanced quotes, unsupported syntax, oversized or exotic input. cmdbouncer never silently allows what it cannot parse."
+    },
+    {
+      "id": "SF-PARSE-002", "category": "parse", "verdict": "unknown",
+      "title": "Heredoc body executed by an interpreter",
+      "explanation": "A heredoc feeding sh/bash/python is a script whose lines were audited as nested commands; unanalyzable parts force UNKNOWN."
+    },
+    {
+      "id": "SF-OBF-011", "category": "obfuscation", "verdict": "unknown",
+      "title": "Destructive tokens buried in argument position",
+      "explanation": "The command word is not destructive but the arguments contain a destructive-looking command fragment; whatever receives these arguments may re-parse and execute them. cmdbouncer refuses to call this safe."
+    },
+    {
+      "id": "SF-ENV-001", "category": "environment", "verdict": "confirm",
+      "title": "Command substitution inside an environment assignment",
+      "explanation": "VAR=$(...) before a command runs arbitrary code to compute an environment value; the command line shown is not the full story."
+    },
+    {
+      "id": "SF-ENV-002", "category": "environment", "verdict": "confirm",
+      "title": "Sensitive variable name assignment from a file or command",
+      "explanation": "Assignments whose name looks like a credential (TOKEN/KEY/SECRET/PASSWORD) sourced from command output can capture and forward secrets."
+    }
+  ],
+
+  "regex_rules": [
+    {
+      "id": "SF-RES-101", "category": "resource-bomb", "verdict": "deny",
+      "title": "Fork-bomb shape (regex fallback)",
+      "explanation": "Self-spawning function definition detected in the raw text.",
+      "pattern": "[^(){}|&\\s]{1,32}\\s*\\(\\s*\\)\\s*\\{\\s*[^(){}|&\\s]{1,32}\\s*\\|\\s*[^(){}|&\\s]{1,32}\\s*&\\s*\\}\\s*;?"
+    },
+    {
+      "id": "SF-SEC-101", "category": "secrets-access", "verdict": "confirm",
+      "title": "AWS access key id literal on the command line",
+      "explanation": "An AWS-style key literal was typed directly into the command; rotate it if it is real.",
+      "pattern": "AKIA[0-9A-Z]{16}"
+    },
+    {
+      "id": "SF-SEC-102", "category": "secrets-access", "verdict": "confirm",
+      "title": "GitHub-style personal access token literal on the command line",
+      "explanation": "A ghp_/github_pat_ style token literal appears in the command; rotate it if it is real.",
+      "pattern": "gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}"
+    },
+    {
+      "id": "SF-SEC-103", "category": "secrets-access", "verdict": "confirm",
+      "title": "Private key block literal on the command line",
+      "explanation": "A PEM private key marker appears in the command text.",
+      "pattern": "-----BEGIN (RSA |EC |OPENSSH |PGP |DSA )?PRIVATE KEY"
+    }
+  ],
+
+  "verdict_overrides": {}
+}
